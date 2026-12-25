@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#120824">
+<title>LudoNova</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <b class="brand">🎲 LudoNova</b>
+  <span>
+    <button id="coinBtn" class="pill gold" data-go="wallet" hidden>🪙 <span id="coinText">0</span></button>
+    <button id="bellBtn" class="pill" data-go="notes" hidden aria-label="Notifications">🔔<i id="bellDot" hidden></i></button>
+    <button id="muteBtn" class="pill" aria-label="Sound">🔊</button>
+  </span>
+</header>
+<main id="view"></main>
+<div id="ad" class="adslot" hidden>Ad space</div>
+<nav id="nav" hidden>
+  <button data-go="home">🏠<small>Home</small></button>
+  <button data-go="shop">🛍️<small>Shop</small></button>
+  <button data-go="wallet">👛<small>Wallet</small></button>
+  <button data-go="referral">🎁<small>Referral</small></button>
+  <button data-go="profile">👤<small>Profile</small></button>
+</nav>
+<div id="modal" hidden><div class="card" id="modalBody"></div></div>
+<div id="toast" hidden></div>
+<script src="engine.js"></script>
+<script src="skins.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

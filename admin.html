@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>LudoNova Admin</title>
+<link rel="stylesheet" href="/style.css"></head><body><main>
+<h2>LudoNova Admin</h2>
+<div class="card" id="login"><input id="u" placeholder="Username"><input id="p" type="password" placeholder="Password"><button class="btn" id="go">Login</button></div>
+<div id="panel" hidden>
+  <button id="reload">Refresh</button>
+  <div class="card"><h3>Settings</h3>
+    <label>Notice<textarea id="notice" rows="2"></textarea></label><label>Telegram link (https://)<input id="tg"></label>
+    <label><input type="checkbox" id="ads" style="width:auto"> Show ads (test placeholder)</label>
+    <p>Season</p><input id="sn" placeholder="Name"><input id="sg" type="number" placeholder="Wins needed"><input id="sc" type="number" placeholder="Reward coins"><input id="se" type="date">
+    <label>Splash image<input type="file" id="splash" accept="image/*"></label><label><input type="checkbox" id="nosplash" style="width:auto"> Remove splash</label>
+    <button class="btn" id="save">Save</button></div>
+  <div class="card"><h3>Change admin password</h3><input id="np" type="password" placeholder="New password (8+)"><button id="chg">Change</button></div>
+  <div class="card"><h3>Reports</h3><div id="reports"></div></div>
+  <div class="card"><h3>Password reset requests</h3><div id="resets"></div></div>
+  <div class="card"><h3>Players</h3><input id="q" placeholder="Search name or number"><div id="users"></div></div>
+</div></main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let token = '', data;
+async function api(url, body) {
+  const r = await fetch('/api/admin/' + url, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', 'x-admin-token': token }, body: body && JSON.stringify(body) });
+  const d = await r.json(); if (!r.ok) { alert(d.error); throw new Error(d.error); } return d;
+}
+function users() {
+  const q = $('q').value.toLowerCase();
+  $('users').innerHTML = data.users.filter(u => (u.name + u.phone).toLowerCase().includes(q)).slice(0, 50).map(u => {
+    const chat = data.chats.filter(c => c.userId === u.id).slice(-5);
+    return `<div class="card"><b>${esc(u.name)}</b> ${esc(u.phone)}<br>🪙 ${u.coins} · ${u.stats.games} games ${u.blocked ? '· BLOCKED' : ''}
+      ${u.avatar.startsWith('/') ? `<br><img class="avatar big" src="${esc(u.avatar)}"> <button data-u="${u.id}" data-k="removePhoto">Remove photo</button>` : ''}
+      ${chat.map(c => `<div class="muted">${c.from}: ${esc(c.text)}</div>`).join('')}<br>
+      <button data-u="${u.id}" data-k="coins">Give/take coins</button> <button data-u="${u.id}" data-k="blocked">${u.blocked ? 'Unblock' : 'Block'}</button>
+      <button data-u="${u.id}" data-k="password">Set password</button> <button data-u="${u.id}" data-k="reply">Reply</button></div>`;
+  }).join('');
+}
+async function load() {
+  data = await api('data');
+  const s = data.settings;
+  $('notice').value = s.notice; $('tg').value = s.telegramUrl; $('ads').checked = s.adsEnabled;
+  $('sn').value = s.season.name; $('sg').value = s.season.goal; $('sc').value = s.season.coins; $('se').value = s.season.ends;
+  $('reports').innerHTML = data.reports.map(r => `<div class="row"><span>${esc(r.from)} → <b>${esc(r.target)}</b>: ${esc(r.text)}</span><button data-report="${r.id}">Done</button></div>`).join('') || 'None';
+  $('resets').innerHTML = data.resets.map(r => `<div class="row">${esc(r.phone)}</div>`).join('') || 'None';
+  users();
+}
+$('go').onclick = async () => { token = (await api('login', { username: $('u').value, password: $('p').value })).token; $('login').hidden = true; $('panel').hidden = false; load(); };
+$('reload').onclick = load; $('q').oninput = users;
+$('chg').onclick = async () => { await api('password', { password: $('np').value }); alert('Changed. Log in again.'); location.reload(); };
+$('save').onclick = async () => {
+  const f = $('splash').files[0];
+  const splashImage = f && await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+  await api('settings', { notice: $('notice').value, telegramUrl: $('tg').value, adsEnabled: $('ads').checked, splashImage, removeSplash: $('nosplash').checked,
+    season: { name: $('sn').value, goal: +$('sg').value, coins: +$('sc').value, ends: $('se').value } });
+  alert('Saved'); load();
+};
+document.addEventListener('click', async e => {
+  const d = e.target.dataset;
+  if (d.report) { await api(`report/${d.report}/done`, {}); return load(); }
+  if (!d.u) return;
+  const u = data.users.find(x => x.id === d.u), body = {};
+  if (d.k === 'blocked') body.blocked = !u.blocked;
+  else if (d.k === 'removePhoto') body.removePhoto = true;
+  else { const v = prompt(d.k === 'coins' ? 'Coins to add (use - to remove)' : d.k === 'reply' ? 'Reply' : 'New password'); if (!v) return; body[d.k] = v; }
+  await api('user/' + d.u, body); load();
+});
+</script></body></html>
